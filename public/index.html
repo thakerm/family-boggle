@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en" data-theme="warm">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Family Boggle — Standard &amp; Big Boggle</title>
+  <script nonce="{{CSP_NONCE}}">
+    try {
+      const saved = localStorage.getItem('boggle-theme') || 'warm';
+      document.documentElement.dataset.theme = saved;
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      if (meta) meta.content = saved === 'dark' ? 'dark' : 'light';
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="/css/boggle-v7.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-cube" aria-hidden="true">B</span>
+        <span class="brand-title">Family Boggle</span>
+        <span id="board-badge" class="pill pill-accent hidden">Big 5×5</span>
+        <span id="room-pill" class="pill pill-mono hidden">Room: <strong id="room-code-display">----</strong></span>
+        <button id="copy-invite-btn" type="button" class="btn btn-sm hidden">Copy Invite Link</button>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="connection-status" class="conn-dot">Connecting...</span>
+        <button id="fullscreen-btn" type="button" class="btn btn-sm" title="Toggle Full Screen">⛶ Full Screen</button>
+        <button id="theme-toggle-btn" type="button" class="btn btn-sm">Theme: Warm</button>
+        <button id="sound-toggle-btn" type="button" class="btn btn-sm" aria-pressed="true">SFX: On</button>
+        <button id="rules-help-btn" type="button" class="btn btn-sm">? Rules</button>
+        <button id="leave-room-btn" type="button" class="btn btn-sm btn-danger hidden">Leave</button>
+      </div>
+    </header>
+
+    <main class="main-shell">
+      <!-- ENTRY & LOBBY VIEW -->
+      <section id="entry-view" class="entry-view">
+        <div class="entry-grid">
+          <!-- LEFT: ACTIVE FAMILY GAMES LOBBY -->
+          <div class="card lobby-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Active Family Games Lobby</h2>
+                <span class="muted-text">Games automatically expire after 24 hours idle</span>
+              </div>
+              <button id="btn-refresh-lobby" type="button" class="btn btn-sm">↻ Refresh</button>
+            </div>
+            <div class="card-body">
+              <div id="lobby-rooms-list" class="lobby-rooms-list"></div>
+              <p id="lobby-empty-note" class="lobby-empty">
+                No active games right now. Create a new room on the right to start family game night!
+              </p>
+            </div>
+          </div>
+
+          <!-- RIGHT: CREATE OR JOIN ROOM -->
+          <div class="card entry-card">
+            <div class="card-header">
+              <h1 class="card-title">Start or Join a Game</h1>
+              <span id="dict-badge" class="muted-text">Built-in Boggle Dictionary</span>
+            </div>
+            <div class="card-body">
+              <div class="mode-tabs" role="tablist" aria-label="Choose create or join">
+                <button id="mode-create-btn" type="button" class="mode-tab active" role="tab" aria-selected="true">
+                  <span class="mode-tab-title">＋ Create New Game</span>
+                  <span class="mode-tab-sub">Host a fresh room</span>
+                </button>
+                <button id="mode-join-btn" type="button" class="mode-tab" role="tab" aria-selected="false">
+                  <span class="mode-tab-title">→ Join Existing Game</span>
+                  <span class="mode-tab-sub">Enter a room code</span>
+                </button>
+              </div>
+
+              <div id="mode-banner" class="mode-banner mode-banner-create">
+                <strong>Creating a New Room</strong> — pick board size &amp; share the link with family.
+              </div>
+
+              <form id="entry-form" class="stack-form">
+                <div class="form-row">
+                  <label class="field-group">
+                    <span>Your Name</span>
+                    <input id="input-nickname" type="text" maxlength="18" required placeholder="e.g. Mihir, Mom, Priya" autocomplete="nickname">
+                  </label>
+                </div>
+
+                <div id="create-fields" class="stack-form">
+                  <div class="form-row">
+                    <span class="field-label">Board Size</span>
+                    <div class="radio-grid">
+                      <label class="radio-card">
+                        <input type="radio" name="boardType" value="big" checked>
+                        <span><strong>Big Boggle (5×5)</strong><small>25 cubes — best for 5+ letter words</small></span>
+                      </label>
+                      <label class="radio-card">
+                        <input type="radio" name="boardType" value="standard">
+                        <span><strong>Standard Boggle (4×4)</strong><small>16 classic cubes — tougher 5+ words</small></span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="form-row two-col">
+                    <label class="field-group">
+                      <span>Room Name</span>
+                      <input id="input-room-name" type="text" maxlength="32" placeholder="Sunday Family Boggle">
+                    </label>
+                    <label class="field-group">
+                      <span>Custom Room Code <small>(optional)</small></span>
+                      <input id="input-create-code" type="text" maxlength="12" placeholder="Auto (e.g. FAM5)" autocomplete="off">
+                    </label>
+                  </div>
+
+                  <div class="form-row two-col">
+                    <label class="field-group">
+                      <span>Room Passcode <small>(optional)</small></span>
+                      <input id="input-create-passcode" type="password" maxlength="32" placeholder="Optional lock" autocomplete="new-password">
+                    </label>
+                    <label class="checkbox-row align-end">
+                      <input id="input-list-in-lobby" type="checkbox" checked>
+                      <span>Show in Active Games Lobby</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div id="join-fields" class="stack-form hidden">
+                  <div class="form-row two-col">
+                    <label class="field-group">
+                      <span>Room Code</span>
+                      <input id="input-join-code" type="text" maxlength="12" placeholder="e.g. FAM5" autocomplete="off">
+                    </label>
+                    <label class="field-group">
+                      <span>Room Passcode <small>(if locked)</small></span>
+                      <input id="input-join-passcode" type="password" maxlength="32" placeholder="Optional" autocomplete="off">
+                    </label>
+                  </div>
+                </div>
+
+                <div id="server-passcode-row" class="form-row hidden">
+                  <label class="field-group">
+                    <span>Family Server Passcode <small>(required)</small></span>
+                    <input id="input-server-passcode" type="password" maxlength="64" placeholder="Enter family passcode" autocomplete="off">
+                  </label>
+                </div>
+
+                <p id="entry-error" class="error-banner hidden" role="alert"></p>
+
+                <div class="form-actions">
+                  <button id="entry-submit-btn" type="submit" class="btn btn-primary btn-lg full-width">Create &amp; Enter Room</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- IN-ROOM WORKSPACE -->
+      <section id="room-view" class="room-view hidden">
+        <div class="game-layout">
+          <!-- MAIN CENTERED STAGE: LARGE BOGGLE BOARD + OPTIONAL WORD ENTRY / CLEAN REVIEW UNDERNEATH -->
+          <div class="main-stage-column">
+            <div class="card board-card">
+              <div class="timer-header">
+                <div class="round-meta">
+                  <span id="round-label" class="round-badge">Lobby</span>
+                  <span id="rule-summary-text" class="muted-text">5×5 • 5+ letters • No crossing</span>
+                </div>
+                <div id="timer-display" class="timer-clock">03:00</div>
+              </div>
+
+              <!-- 20-Second Reshuffle Vote Banner -->
+              <div id="reshuffle-bar" class="reshuffle-bar hidden">
+                <div class="reshuffle-info">
+                  <strong>Reshuffle Vote</strong>
+                  <span id="reshuffle-countdown">20s left</span>
+                  <span id="reshuffle-tally" class="muted-text">(0/0 teams agreed)</span>
+                </div>
+                <button id="btn-vote-reshuffle" type="button" class="btn btn-sm btn-warning">Vote Reshuffle</button>
+              </div>
+
+              <!-- Boggle Tray + SVG Non-Crossing Path Overlay (Touch & Mouse ALWAYS enabled!) -->
+              <div class="tray-stage">
+                <div id="boggle-tray" class="boggle-tray size-5" aria-label="Boggle letter grid">
+                  <svg id="path-svg" class="path-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+                  <div id="dice-grid" class="dice-grid"></div>
+                </div>
+                <div id="tray-placeholder" class="tray-placeholder">
+                  <h2>Ready to Shake the Dice!</h2>
+                  <p id="placeholder-sub">Pick teams of 2 on the right, then the host clicks Start Round.</p>
+                </div>
+              </div>
+
+              <!-- Active Trace / Highlight Feedback Bar -->
+              <div id="trace-bar" class="trace-bar">
+                <div class="trace-word-wrap">
+                  <span id="trace-word" class="trace-word"></span>
+                  <span id="trace-hint" class="muted-text"></span>
+                </div>
+                <div id="trace-actions" class="trace-actions hidden">
+                  <button id="btn-submit-trace" type="button" class="btn btn-sm btn-primary">Add Word</button>
+                  <button id="btn-clear-trace" type="button" class="btn btn-sm">Clear</button>
+                </div>
+              </div>
+
+              <!-- Board Controls -->
+              <div class="board-controls">
+                <button id="btn-start-round" type="button" class="btn btn-primary">Shake &amp; Start Round</button>
+                <button id="btn-end-round" type="button" class="btn btn-danger hidden">End Timer Early</button>
+                <button id="btn-rotate-board" type="button" class="btn btn-sm" title="Rotate your view 90 degrees">↻ Rotate</button>
+                <button id="btn-tilt-toggle" type="button" class="btn btn-sm" title="Toggle authentic tilted dice vs upright letters">Dice: Upright</button>
+                <button id="btn-settings-open" type="button" class="btn btn-sm">⚙ Settings</button>
+              </div>
+            </div>
+
+            <!-- Always-On Word Entry Box (Directly underneath board — touch/drag & text both work, or ignore and use Pen & Paper!) -->
+            <div id="play-panel" class="card">
+              <div class="card-header">
+                <span class="card-title">Your Word List <small class="muted-text">(Optional — use Pen &amp; Paper, Touch/Drag above, or type below)</small></span>
+                <span class="pill"><strong id="my-words-count">0</strong> words</span>
+              </div>
+              <div class="card-body">
+                <form id="text-word-form" class="inline-form">
+                  <input id="text-word-input" type="text" maxlength="20" placeholder="Type a 5+ letter word & press Enter — or click/drag dice above..." autocomplete="off">
+                  <button type="submit" class="btn btn-primary btn-sm">Add</button>
+                </form>
+                <p id="word-feedback" class="feedback-line hidden"></p>
+                <div id="my-words-list" class="word-chips word-chips-spaced"></div>
+              </div>
+            </div>
+
+            <!-- SIMPLIFIED, PAPER-FIRST ROUND REVIEW & SCORING -->
+            <div id="review-panel" class="review-stack hidden">
+              <!-- PRIVATE WORD LIST (ONLY VISIBLE TO YOU — NEVER SHOWN TO OTHER PLAYERS!) -->
+              <div id="my-private-review-card" class="card private-list-card hidden">
+                <div class="card-header">
+                  <div>
+                    <span class="card-title">🔒 Your Private Word List</span>
+                    <div class="muted-text">Only you can see this! Read words aloud on your turn — click a word to cross it off if shared.</div>
+                  </div>
+                  <span class="pill"><strong id="my-review-words-count">0</strong> words</span>
+                </div>
+                <div class="card-body">
+                  <div id="my-review-words-list" class="word-chips"></div>
+                </div>
+              </div>
+
+              <!-- STEP 1: MANUAL PAPER SCOREBOARD (DEFAULT & MAIN) -->
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <span class="card-title">Step 1: Round #<span id="review-round-num">1</span> Scoreboard</span>
+                    <div class="muted-text">Enter each player's paper score &amp; any -0.5 team misses, then lock the round.</div>
+                  </div>
+                  <button id="btn-commit-round" type="button" class="btn btn-primary">Lock Round Scores</button>
+                </div>
+                <div class="card-body">
+                  <form id="paper-sheet-form" class="stack-form">
+                    <div id="paper-sheet-grid" class="paper-sheet-grid"></div>
+                    <div class="form-actions">
+                      <button id="btn-save-paper-sheet" type="submit" class="btn btn-primary">Save Score Changes</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+
+              <!-- STEP 2: DICTIONARY CHECK & CHALLENGE (-0.25) — ONLY AFTER A WORD IS SPOKEN ALOUD -->
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <span class="card-title">Step 2: Dictionary Check &amp; Challenge (-0.25)</span>
+                    <div class="muted-text">Challenge only after a player reads a word aloud — checks our 274k dictionary &amp; board path.</div>
+                  </div>
+                </div>
+                <div class="card-body stack-form">
+                  <form id="lookup-challenge-form" class="checker-grid">
+                    <input id="review-word-input" type="text" maxlength="22" placeholder="Type a spoken word to check or challenge (e.g. QUARTZ)..." autocomplete="off">
+                    <select id="review-player-select" aria-label="Player being challenged"></select>
+                    <div class="checker-btns">
+                      <button id="btn-lookup-word" type="submit" class="btn btn-sm">🔍 Check Dictionary &amp; Board</button>
+                      <button id="btn-challenge-word" type="button" class="btn btn-sm btn-danger">⚖️ Challenge Player (-0.25 if invalid)</button>
+                    </div>
+                  </form>
+                  <div id="lookup-banner" class="lookup-banner hidden" role="status" aria-live="polite"></div>
+                  <div id="challenge-log-box" class="challenge-log hidden"></div>
+                </div>
+              </div>
+
+              <!-- STEP 3: COLLAPSED OPTIONAL EXTRAS -->
+              <details class="card extra-drawer">
+                <summary class="drawer-summary">
+                  <span>Top Words Hiding on This Board</span>
+                  <span id="missed-words-count" class="pill">0</span>
+                </summary>
+                <div class="card-body">
+                  <p class="muted-text drawer-note">Click any word to highlight its non-crossing path on the grid:</p>
+                  <div id="missed-words-list" class="word-chips"></div>
+                </div>
+              </details>
+
+              <details id="ai-drawer" class="card extra-drawer">
+                <summary class="drawer-summary">
+                  <span>✨ AI Scorekeeper (Gemini Audio &amp; Paper Photo Scan)</span>
+                  <span id="ai-status-pill" class="pill">Setup Needed</span>
+                </summary>
+                <div class="card-body stack-form">
+                  <p id="ai-setup-note" class="muted-text drawer-note">
+                    Set <code>GEMINI_API_KEY</code> on your Synology Container Manager to enable Host-only Gemini Flash Audio (records directly from remote CA/NJ/VA/MD WebRTC video call tracks!) &amp; Paper Photo Scanning.
+                  </p>
+                  <div id="ai-controls-wrap" class="stack-form hidden">
+                    <div class="ai-row">
+                      <label class="field-group">
+                        <span>Target Player</span>
+                        <select id="ai-player-select"></select>
+                      </label>
+                      <label class="field-group">
+                        <span>Audio Source (Host Only)</span>
+                        <select id="ai-audio-source">
+                          <option value="auto">Auto (Selected Player's Video Audio)</option>
+                          <option value="mixed">All Video Call Audio Mixed (Everyone)</option>
+                          <option value="mic">Host Microphone Only</option>
+                        </select>
+                      </label>
+                    </div>
+                    <div class="ai-btn-row">
+                      <button id="btn-ai-record" type="button" class="btn btn-sm btn-primary">🎙️ Record Player's List</button>
+                      <button id="btn-ai-next-player" type="button" class="btn btn-sm">Next Player →</button>
+                      <label id="btn-ai-photo-label" class="btn btn-sm btn-join file-btn">
+                        📷 Snap / Upload Paper Sheet
+                        <input id="ai-photo-input" type="file" accept="image/*" capture="environment" class="hidden">
+                      </label>
+                    </div>
+                    <div id="ai-recording-bar" class="voice-live-bar hidden">
+                      <span class="rec-dot" aria-hidden="true"></span>
+                      <span id="ai-recording-text">Recording...</span>
+                    </div>
+                    <p id="ai-result-line" class="feedback-line hidden"></p>
+                    <div id="ai-captured-list" class="word-chips hidden"></div>
+                  </div>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <!-- RIGHT SIDEBAR (Compact 310px): VIDEO CHAT, TEAMS OF 2 & CHAT -->
+          <div class="side-column">
+            <!-- WebRTC Family Video Chat -->
+            <div class="card video-card">
+              <div class="card-header">
+                <span class="card-title">Family Video Chat</span>
+                <div class="video-btn-row">
+                  <button id="btn-join-video" type="button" class="btn btn-sm btn-primary">Join Video</button>
+                  <button id="btn-join-audio" type="button" class="btn btn-sm">Audio Only</button>
+                  <button id="btn-toggle-mic" type="button" class="btn btn-sm btn-media-on hidden" aria-pressed="true">🎤 Mic ON</button>
+                  <button id="btn-toggle-cam" type="button" class="btn btn-sm btn-media-on hidden" aria-pressed="true">📹 Cam ON</button>
+                  <button id="btn-leave-video" type="button" class="btn btn-sm btn-danger hidden">Leave</button>
+                </div>
+              </div>
+              <div class="card-body video-body">
+                <p id="video-status-hint" class="muted-text">Click Join Video to see &amp; hear family right here while playing!</p>
+                <div id="video-grid" class="video-grid"></div>
+              </div>
+            </div>
+
+            <!-- Teams of 2 & Match Scoreboard -->
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Teams of 2 &amp; Match Totals</span>
+                <button id="btn-reset-match" type="button" class="btn btn-sm hidden">Reset Match</button>
+              </div>
+              <div class="card-body">
+                <div id="teams-panel" class="teams-panel"></div>
+              </div>
+            </div>
+
+            <!-- Chat & All-Time Leaderboard -->
+            <div class="card chat-card">
+              <div class="card-header">
+                <div class="subtabs">
+                  <button id="subtab-chat" type="button" class="subtab active">Table Chat</button>
+                  <button id="subtab-leaders" type="button" class="subtab">All-Time Scores</button>
+                </div>
+              </div>
+              <div id="pane-chat" class="chat-pane">
+                <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
+                <form id="chat-form" class="inline-form chat-form">
+                  <input id="chat-input" type="text" maxlength="240" placeholder="Send a message...">
+                  <button type="submit" class="btn btn-sm btn-primary">Send</button>
+                </form>
+              </div>
+              <div id="pane-leaders" class="leaders-pane hidden">
+                <div id="leaders-content" class="leaders-content"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Native Modal: Room Settings -->
+  <dialog id="settings-dialog" closedby="any" aria-labelledby="settings-title">
+    <div class="dialog-header">
+      <h1 id="settings-title">Family Boggle Room Settings</h1>
+      <form method="dialog">
+        <button type="submit" class="btn btn-sm" aria-label="Close">✕</button>
+      </form>
+    </div>
+    <form id="settings-form" class="dialog-body stack-form">
+      <p id="settings-host-note" class="muted-text"></p>
+      <div class="form-row two-col">
+        <label class="field-group">
+          <span>Board Size</span>
+          <select id="set-boardType">
+            <option value="big">Big Boggle (5×5)</option>
+            <option value="standard">Standard Boggle (4×4)</option>
+          </select>
+        </label>
+        <label class="field-group">
+          <span>Round Timer (seconds)</span>
+          <input id="set-timerSeconds" type="number" min="30" max="600" step="15">
+        </label>
+      </div>
+      <div class="form-row two-col">
+        <label class="field-group">
+          <span>Minimum Word Length</span>
+          <input id="set-minWordLength" type="number" min="3" max="7">
+        </label>
+        <label class="field-group">
+          <span>Reshuffle Vote Window (sec)</span>
+          <input id="set-reshuffleWindowSeconds" type="number" min="0" max="60" step="5">
+        </label>
+      </div>
+      <div class="form-row two-col">
+        <label class="field-group">
+          <span>2-Team Miss Penalty</span>
+          <input id="set-duplicateMissPenalty" type="number" step="0.25" min="-5" max="0">
+        </label>
+        <label class="field-group">
+          <span>Invalid Challenge Penalty</span>
+          <input id="set-invalidChallengePenalty" type="number" step="0.25" min="-5" max="0">
+        </label>
+      </div>
+      <label class="checkbox-row">
+        <input id="set-noCrossing" type="checkbox">
+        <span>No Diagonal Word Crossing (recommended)</span>
+      </label>
+      <label class="checkbox-row">
+        <input id="set-allowPlayerPhotoScan" type="checkbox">
+        <span>Allow all players to snap photos of their own paper sheets (uses Host's Gemini key)</span>
+      </label>
+      <div class="dialog-footer">
+        <button type="button" id="btn-settings-cancel" class="btn">Cancel</button>
+        <button type="submit" id="btn-settings-save" class="btn btn-primary">Save Settings</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Native Modal: Family Rules Guide -->
+  <dialog id="rules-dialog" closedby="any" aria-labelledby="rules-dialog-title">
+    <div class="dialog-header">
+      <h1 id="rules-dialog-title">Family Boggle Rules</h1>
+      <form method="dialog">
+        <button type="submit" class="btn btn-sm" aria-label="Close">✕</button>
+      </form>
+    </div>
+    <div class="dialog-body">
+      <ul class="rules-list">
+        <li><strong>Board Sizes:</strong> Play <strong>Big Boggle (5×5)</strong> or <strong>Standard Boggle (4×4)</strong> with official Hasbro/Parker Brothers cube distributions (<code>Qu</code> counts as 2 letters).</li>
+        <li><strong>No Word Crossing:</strong> Trace adjacent dice without reusing any die <em>and</em> without crossing over your own diagonal line in an <code>X</code>.</li>
+        <li><strong>5-Letter Minimum &amp; Points:</strong> 5 letters = <strong>1 pt</strong>, 6 = <strong>2 pts</strong>, 7 = <strong>3 pts</strong>, 8 = <strong>4 pts</strong>, and so on.</li>
+        <li><strong>Teams of 2 &amp; Individual Scores:</strong> Each player tracks their own individual score; teammates' scores add together for the Team Score.</li>
+        <li><strong>Shared-Word Penalty (-0.5):</strong> If <strong>2 teams</strong> find a valid word and <strong>1 team does not</strong>, the 2 teams get <strong>0 pts</strong> and the missing team gets <strong>-0.5 pts</strong>.</li>
+        <li><strong>Invalid Challenge Penalty (-0.25):</strong> Digital word lists are never auto-checked so bluffing stays intact! Only when challenged does the app check the built-in 274k dictionary &amp; board — invalid words deduct <strong>-0.25 pts</strong> from that player.</li>
+        <li><strong>20-Second Reshuffle Vote:</strong> In the first 20 seconds of a round, if all teams agree to reshuffle, fresh dice are dealt and the timer restarts.</li>
+      </ul>
+    </div>
+    <div class="dialog-footer">
+      <form method="dialog">
+        <button type="submit" class="btn btn-primary" autofocus>Got It</button>
+      </form>
+    </div>
+  </dialog>
+
+  <script type="module" nonce="{{CSP_NONCE}}" src="/js/main.js?v=7"></script>
+</body>
+</html>

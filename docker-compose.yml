@@ -1,0 +1,47 @@
+# Family Boggle — Hardened Synology Container Manager Docker Compose
+#
+# Attaches to tetrinet-113's Docker network so your existing Cloudflare Tunnel
+# can route https://boggle.thaker.us directly to: http://boggle:3001
+# (Zero NAS IP hardcoding & zero Synology firewall rules needed!)
+
+services:
+  boggle:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: family-boggle
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 384m
+    cpu_shares: 512
+    ports:
+      - "3001:3001"
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      DATA_DIR: /app/data
+      FAMILY_PASSCODE: ${FAMILY_PASSCODE:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      MAX_CONNECTIONS: ${MAX_CONNECTIONS:-60}
+      MAX_CONNECTIONS_PER_IP: ${MAX_CONNECTIONS_PER_IP:-12}
+      MAX_ROOMS: ${MAX_ROOMS:-20}
+    volumes:
+      - boggle_data:/app/data
+    networks:
+      - tetrinet-net
+
+volumes:
+  boggle_data:
+
+networks:
+  tetrinet-net:
+    name: tetrinet-113_default
+    external: true

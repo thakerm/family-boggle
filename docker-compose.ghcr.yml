@@ -1,0 +1,65 @@
+# Family Boggle — Auto-Sync Synology Compose (GitHub GHCR + Watchtower)
+#
+# Whenever you push to GitHub `main`, GitHub Actions tests and publishes a fresh
+# image to ghcr.io/<GITHUB_USER>/family-boggle:latest.
+# Watchtower checks every 5 minutes (300s) and automatically updates ONLY
+# containers with the label `com.centurylinklabs.watchtower.enable=true`!
+#
+# Set GITHUB_USER=<your-lowercase-github-username> in your Synology `.env` file.
+
+services:
+  boggle:
+    image: ghcr.io/${GITHUB_USER}/family-boggle:latest
+    container_name: family-boggle
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 384m
+    cpu_shares: 512
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    ports:
+      - "3001:3001"
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      DATA_DIR: /app/data
+      FAMILY_PASSCODE: ${FAMILY_PASSCODE:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      MAX_CONNECTIONS: ${MAX_CONNECTIONS:-60}
+      MAX_CONNECTIONS_PER_IP: ${MAX_CONNECTIONS_PER_IP:-12}
+      MAX_ROOMS: ${MAX_ROOMS:-20}
+    volumes:
+      - boggle_data:/app/data
+    networks:
+      - tetrinet-net
+
+  watchtower:
+    image: containrrr/watchtower:latest
+    container_name: family-games-watchtower
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 96m
+    cpu_shares: 128
+    environment:
+      WATCHTOWER_CLEANUP: "true"
+      WATCHTOWER_LABEL_ENABLE: "true"
+      WATCHTOWER_POLL_INTERVAL: "300"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  boggle_data:
+
+networks:
+  tetrinet-net:
+    name: tetrinet-113_default
+    external: true

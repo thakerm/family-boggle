@@ -1,0 +1,19 @@
+{
+  "name": "family-boggle",
+  "version": "1.0.0",
+  "description": "Family Boggle (4x4 & 5x5 Big Boggle) with custom team scoring, non-crossing paths, built-in dictionary, 20s reshuffle vote, and WebRTC video chat",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "an-array-of-english-words": "^2.0.0",
+    "ws": "^8.18.0"
+  }
+}
